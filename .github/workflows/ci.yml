@@ -101,19 +101,32 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER}/fanfarr-backend:${tag#v}" >> "$GITHUB_OUTPUT"
+            echo "fakes=ghcr.io/${GITHUB_REPOSITORY_OWNER}/fanfarr-fake-providers:${tag#v}" >> "$GITHUB_OUTPUT"
           fi
-      - name: Start backend
+      - name: Start fake providers and backend
         if: steps.backend.outputs.skip != 'true'
         env:
           IMAGE: ${{ steps.backend.outputs.image }}
+          FAKES: ${{ steps.backend.outputs.fakes }}
         run: |
-          docker run -d --name backend -p 8686:8686 "$IMAGE"
+          # Host networking: the backend reaches the fakes on 127.0.0.1:8690, and the fake
+          # qBittorrent writes into /e2e/torrents, which the backend imports into /e2e/music.
+          mkdir -p /tmp/e2e/music /tmp/e2e/torrents && chmod -R 777 /tmp/e2e
+          docker run -d --name fakes --network host -v /tmp/e2e:/e2e "$FAKES"
+          docker run -d --name backend --network host -v /tmp/e2e:/e2e \
+            -e FANFARR_MUSICBRAINZ_URL=http://127.0.0.1:8690 \
+            -e FANFARR_COVERART_URL=http://127.0.0.1:8690/coverart \
+            -e FANFARR_YTDLP_UPDATE_URL= \
+            "$IMAGE"
           for _ in $(seq 1 30); do curl -fsS http://localhost:8686/api/v1/health && exit 0; sleep 1; done
-          docker logs backend; exit 1
+          docker logs fakes; docker logs backend; exit 1
       - if: steps.backend.outputs.skip != 'true'
         run: pnpm exec playwright install --with-deps chromium
       - if: steps.backend.outputs.skip != 'true'
         run: pnpm e2e
+        env:
+          E2E_MUSIC_DIR: /e2e/music
+          E2E_TORRENT_DIR: /e2e/torrents
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

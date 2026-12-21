@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
 // backend image started with fake providers (ADR 0013).
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: true,
+  // One shared backend (and one admin account): run files one after another.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
