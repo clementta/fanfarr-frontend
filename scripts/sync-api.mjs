@@ -17,7 +17,7 @@ if (fromIndex !== -1) {
   if (tag === 'unreleased') {
     throw new Error('api-version.txt is "unreleased": use --from <path> or pin a backend tag');
   }
-  const repo = process.env.FANFARR_BACKEND_REPO ?? 'OWNER/fanfarr-backend';
+  const repo = process.env.FANFARR_BACKEND_REPO ?? 'clementta/fanfarr-backend';
   const url = `https://github.com/${repo}/releases/download/${tag}/openapi.json`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`GET ${url} → ${response.status}`);

@@ -1,6 +1,6 @@
 # fanfarr — frontend
 
-Web UI for [fanfarr](https://github.com/OWNER/fanfarr-backend), an on-demand music acquisition
+Web UI for [fanfarr](https://github.com/clementta/fanfarr-backend), an on-demand music acquisition
 and library manager.
 
 > Status: early development.
