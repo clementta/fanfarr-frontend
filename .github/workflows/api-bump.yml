@@ -1,0 +1,55 @@
+name: Backend API bump
+
+# Opens a PR when a newer fanfarr-backend release exists than the one pinned in api-version.txt
+# (ADR 0009). The PR re-vendors api/openapi.json and regenerates src/api/schema.gen.ts.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKEND: ${{ github.repository_owner }}/fanfarr-backend
+        run: |
+          tag=$(gh release view --repo "$BACKEND" --json tagName --jq .tagName 2>/dev/null || true)
+          current=$(cat api-version.txt)
+          if [ -z "$tag" ] || [ "$tag" = "$current" ]; then
+            echo "Nothing to do (latest='$tag', pinned='$current')"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$tag" > api-version.txt
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.latest.outputs.changed == 'true'
+        run: pnpm sync:api
+        env:
+          FANFARR_BACKEND_REPO: ${{ github.repository_owner }}/fanfarr-backend
+      - if: steps.latest.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: chore/backend-api-${{ steps.latest.outputs.tag }}
+          commit-message: "chore(api): pin backend ${{ steps.latest.outputs.tag }}"
+          title: "chore(api): pin backend ${{ steps.latest.outputs.tag }}"
+          body: Re-vendors `api/openapi.json` from fanfarr-backend ${{ steps.latest.outputs.tag }} and regenerates the client types.
+          signoff: true

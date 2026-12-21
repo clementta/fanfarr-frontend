@@ -1,0 +1,6 @@
+permissions:
+  "@tanstack/react-router":
+    skills: false
+overrides:
+  # openapi-typescript declares a ^5 peer but works with TS 6 (same JS compiler API).
+  "openapi-typescript>typescript:peer": ^6.0.0
